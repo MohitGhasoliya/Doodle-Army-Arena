@@ -9,6 +9,14 @@ canvas{display:block;position:fixed;inset:0;cursor:crosshair;touch-action:none}
 /* The drawing buffer uses device pixels; its displayed size must stay in CSS pixels. */
 #c{width:100vw;height:100vh;width:100dvw;height:100dvh}
 body.playing #c{cursor:none}
+.mode-panel{margin:8px 0 10px;padding:9px 10px;border:3px solid var(--ink);border-radius:10px;background:#fff9e9;text-align:left}
+.mode-title{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:bold;font-size:14px}
+.mode-title span{font-size:12px;font-weight:normal;color:#4c4b42}
+.mode-options{display:flex;gap:6px;margin-top:6px}
+.mode-options button{flex:1;min-width:0;margin:0;font-size:14px;padding:5px 6px;background:#fff;border-width:3px;box-shadow:2px 2px 0 var(--ink)}
+.mode-options button.selected{background:var(--grn)}
+.mode-hint{font-size:12px;line-height:1.35;margin:6px 0 0;color:#37362f}
+@media(max-height:500px) and (orientation:landscape){#mn .mode-panel{padding:5px 8px;margin:4px 0 6px}#mn .mode-title{font-size:13px}#mn .mode-options{margin-top:3px}#mn .mode-options button{min-height:38px}#mn .mode-hint{margin-top:2px;font-size:11px}#mn .pc-help{display:none}}
 .pc-help{display:none}@media (pointer:fine){.pc-help{display:block;margin:12px 0 0;font-size:13px;line-height:1.5;color:#424139}}
 canvas.pvc{position:static;inset:auto;cursor:default;background:linear-gradient(#bcd9d4,#eef5e6);border:4px solid var(--ink);border-radius:12px;margin:0 auto 6px;max-width:100%}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,rgba(20,40,50,.25),rgba(8,14,20,.8));padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -99,6 +107,10 @@ button{min-height:44px}
  #ov{align-items:flex-start}.card{margin:auto;max-height:calc(100dvh - 24px)}
  #mn .cg{flex-wrap:nowrap}#mn canvas.pvc{width:90px;height:132px}
  #mn .cg>div:first-child{width:110px!important;flex-shrink:0}
+ #mn .sub{display:none}#mn h1{font-size:24px;line-height:1.05;margin:0}
+ #mn .coinchip{font-size:14px;padding:0 10px;margin:0}
+ #mn .mode-panel{margin:3px 0;padding:4px 7px}#mn .mode-options button{min-height:44px}
+ #mn .big{margin:3px 0;min-height:44px}#mn .g2 button{min-height:44px;margin:2px}
  .shb{max-height:42dvh}.big{min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -144,10 +156,10 @@ const ep=k=>{let x=TL[k].x,y=TL[k].y;
 if(W<H && TL[k].x===DL[k].x && TL[k].y===DL[k].y){const P={ls:[.17,.86],rs:[.83,.86],jet:[.36,.78],fire:[.65,.78],g:[.91,.60],m:[.91,.69],s:[.09,.60],r:[.09,.69],pause:[.5,.19]};[x,y]=P[k]}
 else if(k==='pause'&&TL[k].x===DL[k].x&&TL[k].y===DL[k].y){x=.5;y=.27}
 const R=er(k)+5;return [Math.max(R,Math.min(W-R,x*W)),Math.max(R,Math.min(H-R,y*H))]};
-let isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-let lastTouchTime=0;
-// Detect the actual input, including phones in desktop-site mode and hybrid laptops.
-document.addEventListener('touchstart',()=>{lastTouchTime=Date.now();isTouch=true;document.body.classList.remove('playing')},{capture:true,passive:true});
+// Suggest a mode on first use; thereafter use the player's explicit selection.
+const deviceDefault=(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent))?'mobile':'pc';
+let controlMode=deviceDefault;try{const saved=localStorage.getItem('da_control_mode');if(saved==='mobile'||saved==='pc')controlMode=saved}catch(e){}
+let isTouch=controlMode==='mobile';
 /* ---------- globals ---------- */
 let ents=null,bul=[],gre=[],par=[],pk=[],brs=[],feed=[],rings=[],cam={x:0,y:0},S=1,zoom=1,shake=0,state='menu',TDM=0,tEnd=0,now=0,banner=null,MK,TR=[],sd=7,MP,BDM=1,AS=.13;
 let shT=0,shPv=0,shMsg='',nextSh=0,shp=null,mEarn=0,gain=null,stT=0,listen=null,edSel=null,edDrag=null,edPrev='menu';
@@ -267,18 +279,18 @@ function lockMouse(){try{const result=cv.requestPointerLock();if(result&&result.
 cv.addEventListener('mousedown',e=>{if(state!=='play'||isTouch)return;ac();if(e.button===2){mouse.g=1;return}if(e.button!==0)return;if(set.lock&&document.pointerLockElement!==cv){lockMouse();return}mouse.d=true;e.preventDefault()});
 addEventListener('mouseup',e=>{if(e.button===0)mouse.d=false});
 addEventListener('wheel',e=>{if(state==='play'&&!isTouch){mouse.sw=1;e.preventDefault()}},{passive:false});
-addEventListener('mousemove',e=>{if((e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents)||Date.now()-lastTouchTime<1200)return;if(isTouch){isTouch=false;if(state==='play')document.body.classList.add('playing')}if(document.pointerLockElement===cv){mouse.x=Math.max(0,Math.min(W,mouse.x+e.movementX*set.sens));mouse.y=Math.max(0,Math.min(H,mouse.y+e.movementY*set.sens))}else{mouse.x=e.clientX;mouse.y=e.clientY}mouse.mv=true});
+addEventListener('mousemove',e=>{if(isTouch||(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents))return;if(document.pointerLockElement===cv){mouse.x=Math.max(0,Math.min(W,mouse.x+e.movementX*set.sens));mouse.y=Math.max(0,Math.min(H,mouse.y+e.movementY*set.sens))}else{mouse.x=e.clientX;mouse.y=e.clientY}mouse.mv=true});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===cv;if(locked){if(!mouse.mv){mouse.x=W*.7;mouse.y=H*.5}mouse.mv=true}else if(hadPointerLock&&state==='play')pause();hadPointerLock=locked});
 /* touch */
 function stU(o,x,y){let dx=(x-o.ox)/o.R,dy=(y-o.oy)/o.R;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}o.dx=dx;o.dy=dy}
-cv.addEventListener('touchstart',e=>{e.preventDefault();isTouch=true;mouse.d=false;ac();if(state!=='play')return;
+cv.addEventListener('touchstart',e=>{if(!isTouch||state!=='play')return;e.preventDefault();mouse.d=false;ac();
 for(const t of e.changedTouches){const x=t.clientX,y=t.clientY;let hit=0;
 for(const k of TK){if(k==='ls'||k==='rs'||!TL[k].on)continue;const[px,py]=ep(k);if(Math.hypot(x-px,y-py)<er(k)*1.2){hit=1;if(k==='pause'){pause();return}T.ids[t.identifier]=k;if(k==='jet'||k==='fire'){T.hold[k]=(T.hold[k]||0)+1;if(k==='fire')T.tap.fire=1}else T.tap[k]=1;break}}
 if(hit)continue;const left=x<W/2,k=left?'ls':'rs';if(!TL[k].on||T[k])continue;const[px,py]=ep(k),R=er(k);let ox=x,oy=y;
 if(LY.sm==='fixed'){if(Math.hypot(x-px,y-py)>R*2.6)continue;ox=px;oy=py}else{ox=Math.max(R,Math.min(W-R,x));oy=Math.max(R,Math.min(H-R,y))}
 const o={id:t.identifier,ox,oy,dx:0,dy:0,R};stU(o,x,y);T[k]=o}},{passive:false});
-cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)for(const o of[T.ls,T.rs])if(o&&o.id==t.identifier)stU(o,t.clientX,t.clientY)},{passive:false});
+cv.addEventListener('touchmove',e=>{if(!isTouch||state!=='play')return;e.preventDefault();for(const t of e.changedTouches)for(const o of[T.ls,T.rs])if(o&&o.id==t.identifier)stU(o,t.clientX,t.clientY)},{passive:false});
 const tend=e=>{for(const t of e.changedTouches){if(T.ls&&T.ls.id==t.identifier)T.ls=null;if(T.rs&&T.rs.id==t.identifier)T.rs=null;const k=T.ids[t.identifier];if(k){if(T.hold[k])T.hold[k]--;delete T.ids[t.identifier]}}};
 cv.addEventListener('touchend',tend);cv.addEventListener('touchcancel',tend);
 /* layout editor pointer events */
@@ -288,7 +300,7 @@ cv.addEventListener('pointermove',e=>{if(state==='edit'&&edDrag===e.pointerId&&e
 const pup=e=>{if(edDrag===e.pointerId){edDrag=null;lsave()}};cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);
 function assist(p){let best=null,bd=.2;for(const e of ents)if(e!==p&&!e.dead&&(!TDM||e.team!==p.team)){const dx=e.x-p.x,dy=e.y-22-(p.y-26);if(Math.hypot(dx,dy)>1000)continue;let df=Math.atan2(dy,dx)-p.aim;while(df>Math.PI)df-=2*Math.PI;while(df<-Math.PI)df+=2*Math.PI;if(Math.abs(df)<bd&&clear(p,e)){bd=Math.abs(df);best=df}}if(best!==null)p.aim+=best*.3}
 function readIn(p){if(!T.rs&&mouse.mv&&!isTouch){const dx=mouse.x-(p.x-cam.x)*S,dy=mouse.y-(p.y-26-cam.y)*S;if(Math.hypot(dx,dy)>1)p.aim=Math.atan2(dy,dx)}
-const I=p.in={mx:(isD('right')?1:0)-(isD('left')?1:0),jet:isD('jet'),fire:mouse.d||isD('fire')||(set.auto&&autoT(p)),g:wp_('grenade')||mouse.g,m:wp_('melee'),sw:wp_('switch')||mouse.sw,rl:wp_('reload')};mouse.g=mouse.sw=0;
+const I=p.in={mx:isTouch?0:(isD('right')?1:0)-(isD('left')?1:0),jet:!isTouch&&isD('jet'),fire:(!isTouch&&(mouse.d||isD('fire')))||(set.auto&&autoT(p)),g:!isTouch&&(wp_('grenade')||mouse.g),m:!isTouch&&wp_('melee'),sw:!isTouch&&(wp_('switch')||mouse.sw),rl:!isTouch&&wp_('reload')};mouse.g=mouse.sw=0;
 const l=T.ls;if(l){if(Math.abs(l.dx)>.22)I.mx=l.dx>0?1:-1;if(l.dy<-.45)I.jet=true}if(T.hold.jet>0)I.jet=true;
 const r=T.rs;if(r){const m=Math.hypot(r.dx,r.dy);if(m>.2){p.aim=Math.atan2(r.dy,r.dx);if(set.assist)assist(p)}if(m>.85&&LY.fm!=='button')I.fire=true}
 if(T.hold.fire>0||T.tap.fire)I.fire=true;if(T.tap.g)I.g=1;if(T.tap.m)I.m=1;if(T.tap.s)I.sw=1;if(T.tap.r)I.rl=1;T.tap={};for(const k in pressed)delete pressed[k]}
@@ -438,8 +450,10 @@ const OV=()=>$('ov');
 function mkCard(id){let c=$(id);if(!c){c=document.createElement('div');c.className='card';c.id=id;OV().appendChild(c)}return c}
 function show(id){for(const c of OV().children)c.style.display=c.id===id?'':'none';OV().style.display='flex';$('eb').style.display='none'}
 function fs(){const d=document.documentElement;try{const f=d.requestFullscreen||d.webkitRequestFullscreen;if(f){const p=f.call(d);if(p&&p.catch)p.catch(()=>{})}}catch(e){}try{if(screen.orientation&&screen.orientation.lock){const p=screen.orientation.lock('landscape');if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
+function modePanel(where){return `<div class="mode-panel" role="group" aria-label="Control mode"><div class="mode-title">🎮 Controls chuno <span>Selected: ${isTouch?'Mobile':'PC'}</span></div><div class="mode-options"><button class="${isTouch?'selected':''}" aria-pressed="${isTouch}" onclick="chooseControls('mobile','${where}')">${isTouch?'✓ ':''}📱 Mobile</button><button class="${!isTouch?'selected':''}" aria-pressed="${!isTouch}" onclick="chooseControls('pc','${where}')">${!isTouch?'✓ ':''}🖥 PC</button></div><p class="mode-hint">${isTouch?'Touch buttons: Move, Aim, Fire & Jet':'Mouse: aim & fire · A / D: move · W / Space: jet'}</p></div>`}
+function chooseControls(mode,where){if(mode!=='mobile'&&mode!=='pc')return;controlMode=mode;isTouch=mode==='mobile';try{localStorage.setItem('da_control_mode',mode)}catch(e){}mouse.d=false;mouse.g=mouse.sw=0;T.ls=T.rs=null;T.hold={};T.ids={};T.tap={};for(const k in keys)keys[k]=0;for(const k in pressed)delete pressed[k];if(document.pointerLockElement===cv)try{document.exitPointerLock()}catch(e){}document.body.classList.toggle('playing',state==='play'&&!isTouch);if(where==='settings')st();else showMenu()}
 function back(){if(state==='pause')show('ps');else showMenu()}
-function showMenu(){mkCard('mn').innerHTML=`<div class="cg" style="align-items:center"><div style="width:160px"><canvas id="hv" width="150" height="220" class="pvc"></canvas><div class="perks">★ HERO ★<br>${HERO.hp} HP · +${Math.round((HERO.dmg-1)*100)}% DMG<br>Fast · Life-steal · Armor</div></div><div class="opts"><h1>DOODLE ARMY</h1><p class="sub">Jetpack Arena Shooter</p><div class="coinchip">🪙 ${SV.coins}</div><button class="big" onclick="plp()">▶ PLAY</button><div class="g2"><button class="grn" onclick="shop()">🛒 Shop</button><button onclick="cz();show('cz')">🎨 Customize</button><button onclick="st();show('st')">⚙ Settings</button><button onclick="fs()">⛶ Fullscreen</button></div><p class="pc-help"><b>PC controls</b> · Mouse: aim &amp; shoot · A / D: move · W / Space: jet · Right click: grenade · R: reload · Scroll: weapon · Esc: pause</p></div></div>`;show('mn')}
+function showMenu(){mkCard('mn').innerHTML=`<div class="cg" style="align-items:center"><div style="width:160px"><canvas id="hv" width="150" height="220" class="pvc"></canvas><div class="perks">★ HERO ★<br>${HERO.hp} HP · +${Math.round((HERO.dmg-1)*100)}% DMG<br>Fast · Life-steal · Armor</div></div><div class="opts"><h1>DOODLE ARMY</h1><p class="sub">Jetpack Arena Shooter</p><div class="coinchip">🪙 ${SV.coins}</div>${modePanel('menu')}<button class="big" onclick="plp()">▶ PLAY</button><div class="g2"><button class="grn" onclick="shop()">🛒 Shop</button><button onclick="cz();show('cz')">🎨 Customize</button><button onclick="st();show('st')">⚙ Settings</button><button onclick="fs()">⛶ Fullscreen</button></div>${isTouch?'':`<p class="pc-help"><b>PC controls</b> · Mouse: aim &amp; shoot · A / D: move · W / Space: jet · Right click: grenade · R: reload · Scroll: weapon · Esc: pause</p>`}</div></div>`;show('mn')}
 function plp(){const ob=(k,l,v)=>l.map((x,i)=>`<button class="o${sel[k]===v[i]?' on':''}" onclick="sel.${k}=${v[i]};plp()">${x}</button>`).join('');
 const mp=MAPS.map((m,i)=>`<div class="map${sel.map==i?' on':''}" onclick="sel.map=${i};MP=MAPS[${i}];plp()" style="background:linear-gradient(${m.sky[0]},${m.sky[1]})"><span>${m.n}</span><i style="background:${m.ly[1]}"></i><u style="background:${m.rock};border-top-color:${m.top}"></u></div>`).join('');
 mkCard('pl').innerHTML=`<h1>Select Arena</h1><div class="maps">${mp}</div><div class="row"><b>Mode</b><span>${ob('mode',['Deathmatch','Team DM'],[0,1])}</span></div><div class="row"><b>Bots</b><span>${ob('bots',['3','5','7'],[3,5,7])}</span></div><div class="row"><b>Time</b><span>${ob('time',['3 min','5 min','10 min'],[3,5,10])}</span></div><div class="row"><b>Bot level</b><span>${ob('diff',['Easy','Normal','Hard'],[0,1,2])}</span></div><button class="big" onclick="start(sel.mode)">⚔ START</button><button onclick="showMenu()">Back</button>`;show('pl')}
@@ -449,7 +463,7 @@ function resume(){state='play';mouse.d=false;document.body.classList.toggle('pla
 function st(){const tg=(k,l,d)=>`<div class="row"><div class="rl"><b>${l}</b><small>${d}</small></div><button class="tg${set[k]?' on':''}" onclick="set.${k}=+!set.${k};ssv();st()">${set[k]?'ON':'OFF'}</button></div>`;
 const seg=(cur,arr,fn)=>arr.map(a=>`<button class="o${cur===a[0]?' on':''}" onclick="${fn}'${a[0]}';if('${fn}'==='LY.fm='&&LY.fm!=='edge')TL.fire.on=1;lsave();st()">${a[1]}</button>`).join('');
 const tabs=['Gameplay','PC Keys','Touch'];let b='';
-if(stT==0)b=tg('lock','Mouse Lock','PC: cursor lock kare; default mein mouse jahan, aim wahan')+tg('auto','Auto Fire','Crosshair dushman par aate hi goli')+tg('assist','Aim Assist','Mobile: dushman ke paas nishana khud adjust')+tg('snd','Sound','Effects + voice callouts')+tg('shake','Screen Shake','Explosion / hit par kaampna')+`<div class="row"><div class="rl"><b>Locked Mouse Sensitivity</b></div><span><input type="range" min="0.4" max="3" step="0.1" value="${set.sens}" oninput="set.sens=+this.value;$('sv').textContent=set.sens" onchange="ssv()"> <span id="sv">${set.sens}</span></span></div>`;
+if(stT==0)b=modePanel('settings')+tg('lock','Mouse Lock','PC: cursor lock kare; default mein mouse jahan, aim wahan')+tg('auto','Auto Fire','Crosshair dushman par aate hi goli')+tg('assist','Aim Assist','Mobile: dushman ke paas nishana khud adjust')+tg('snd','Sound','Effects + voice callouts')+tg('shake','Screen Shake','Explosion / hit par kaampna')+`<div class="row"><div class="rl"><b>Locked Mouse Sensitivity</b></div><span><input type="range" min="0.4" max="3" step="0.1" value="${set.sens}" oninput="set.sens=+this.value;$('sv').textContent=set.sens" onchange="ssv()"> <span id="sv">${set.sens}</span></span></div>`;
 else if(stT==1)b=Object.keys(KL).map(a=>`<div class="row"><b>${KL[a]}</b><span>${[0,1].map(i=>{const on=listen&&listen.a===a&&listen.i===i;return `<button class="kb${on?' lis':''}" onclick="kbl('${a}',${i})">${on?'press key…':kn(KB[a][i])}</button>`}).join('')}</span></div>`).join('')+`<p>Slot par click karo, phir naya key dabao. Backspace = slot khali. Esc = cancel.</p><button onclick="kbr()">Reset keys</button>`;
 else b=`<div class="row"><b>Stick style</b><span>${seg(LY.sm,[['float','Floating'],['fixed','Fixed']],'LY.sm=')}</span></div><div class="row"><b>Fire mode</b><span>${seg(LY.fm,[['edge','Stick edge'],['button','Button'],['both','Both']],'LY.fm=')}</span></div><div class="row"><b>Opacity</b><input type="range" min="0.2" max="1" step="0.05" value="${LY.op}" oninput="LY.op=+this.value" onchange="lsave()"></div><button class="big" onclick="edit()">🎛 Edit button layout</button><button onclick="lreset();st()">Reset layout</button><p>Layout editor me har button ko apni jagah drag karo, size badlo, ya chhupa do. Right thumb stick = nishana, kinare tak dhakelo = fire.</p>`;
 mkCard('st').innerHTML=`<h1>Settings</h1><div class="tabs">${tabs.map((t,i)=>`<button class="o${stT==i?' on':''}" onclick="listen=null;stT=${i};st()">${t}</button>`).join('')}</div><div class="shb">${b}</div><button class="big" onclick="listen=null;back()">Back</button>`;
