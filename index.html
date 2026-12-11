@@ -6,6 +6,8 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:#7ec8e3;overflow:hidden;font-family:"Chalkboard SE","Bradley Hand","Segoe Print","Comic Sans MS",cursive;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 canvas{display:block;position:fixed;inset:0;cursor:crosshair;touch-action:none}
+/* The drawing buffer uses device pixels; its displayed size must stay in CSS pixels. */
+#c{width:100vw;height:100vh;width:100dvw;height:100dvh}
 canvas.pvc{position:static;inset:auto;cursor:default;background:linear-gradient(#bcd9d4,#eef5e6);border:4px solid var(--ink);border-radius:12px;margin:0 auto 6px;max-width:100%}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,rgba(20,40,50,.25),rgba(8,14,20,.8));padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .card{background:var(--paper);border:5px solid var(--ink);border-radius:16px 24px 14px 22px;padding:14px 18px;width:min(94vw,720px);max-height:94vh;overflow:auto;box-shadow:8px 8px 0 var(--ink);text-align:center;touch-action:pan-y;-webkit-overflow-scrolling:touch}
@@ -105,7 +107,7 @@ button{min-height:44px}
 <div id="rot">📱 Phone ko landscape (aada) karo</div>
 <script>
 const cv=document.getElementById('c'),INK='#1b1b1b';let ctx=cv.getContext('2d');
-let W,H,DPR;function rs(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR}
+let W,H,DPR;function rs(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+"px";cv.style.height=H+"px"}
 addEventListener('resize',rs);rs();
 const WW=2600,WH=1400,HH=48,MW=1300,MH=700;
 const $=id=>document.getElementById(id),rnd=(a,b)=>a+Math.random()*(b-a);
