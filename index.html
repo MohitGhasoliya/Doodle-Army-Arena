@@ -8,6 +8,8 @@ html,body{height:100%;margin:0;background:#7ec8e3;overflow:hidden;font-family:"C
 canvas{display:block;position:fixed;inset:0;cursor:crosshair;touch-action:none}
 /* The drawing buffer uses device pixels; its displayed size must stay in CSS pixels. */
 #c{width:100vw;height:100vh;width:100dvw;height:100dvh}
+body.playing #c{cursor:none}
+.pc-help{display:none}@media (pointer:fine){.pc-help{display:block;margin:12px 0 0;font-size:13px;line-height:1.5;color:#424139}}
 canvas.pvc{position:static;inset:auto;cursor:default;background:linear-gradient(#bcd9d4,#eef5e6);border:4px solid var(--ink);border-radius:12px;margin:0 auto 6px;max-width:100%}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,rgba(20,40,50,.25),rgba(8,14,20,.8));padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .card{background:var(--paper);border:5px solid var(--ink);border-radius:16px 24px 14px 22px;padding:14px 18px;width:min(94vw,720px);max-height:94vh;overflow:auto;box-shadow:8px 8px 0 var(--ink);text-align:center;touch-action:pan-y;-webkit-overflow-scrolling:touch}
@@ -116,7 +118,7 @@ const sv_=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* ---------- saved data ---------- */
 const COLS=['#4f7a3a','#3b82c4','#d6402b','#e0a526','#7a4fb0','#2f4858','#e8e8e8','#2b2b2b'],SKIN=['#f5cfa0','#d9a066','#8d5a33','#5a3a22'],JET=['#7a7f86','#d6402b','#e0a526','#3b82c4','#2b2b2b'],CAPES=['#c1121f','#3b82c4','#7a4fb0','#e0a526','#2b2b2b','#2ea36b'];
 const cfg=ld('dacfg',{col:COLS[0],skin:SKIN[0],face:3,hat:0,w0:0,w1:2,jet:JET[0],cape:CAPES[0],name:''});
-const set=ld('daset',{lock:1,auto:1,sens:1.2,snd:1,shake:1,assist:1});
+const set=ld('daset',{lock:0,auto:0,sens:1.2,snd:1,shake:1,assist:1});
 const SV=ld('dasv',{coins:100,ar:0,hp:0,jet:0,spd:0,rg:0,wl:[0,0,0,0,0,0],own:[1,1,0,0,0,0]});
 const sv=()=>sv_('dasv',SV),ssv=()=>sv_('daset',set);
 if(!SV.own[cfg.w0])cfg.w0=0;if(!SV.own[cfg.w1])cfg.w1=1;
@@ -245,7 +247,7 @@ if(tdm)ents.forEach((e,i)=>{e.team=i%2;e.col=e.team?'#d6402b':'#3b82c4'});else e
 ents.forEach(spawn);me.inv=now+2500;
 pk=PK.map(p=>({x:p[0],y:snap(p[0],p[1]),t:p[2],a:1,rt:0}));brs=BR.map(p=>({x:p[0],y:snap(p[0],p[1]),hp:40,a:1,rt:0}));
 cam={x:me.x-300,y:me.y-300};tEnd=now+sel.time*60000;nextSh=now+30000;shp=null;mEarn=0;gain=null;state='play';banner=null;
-if(set.lock&&!isTouch)try{cv.requestPointerLock()}catch(e){}$('ov').style.display='none'}
+mouse.d=false;document.body.classList.toggle('playing',!isTouch);$('ov').style.display='none';if(set.lock&&!isTouch)lockMouse()}
 /* ---------- input ---------- */
 addEventListener('keydown',e=>{if(!listen)return;e.preventDefault();e.stopImmediatePropagation();const{a,i}=listen;if(e.code==='Escape'){listen=null;st();return}
 if(e.code==='Backspace'||e.code==='Delete')KB[a][i]='';else{for(const b in KB)for(let j=0;j<2;j++)if(KB[b][j]===e.code)KB[b][j]='';KB[a][i]=e.code}
@@ -254,12 +256,15 @@ addEventListener('keydown',e=>{if(!keys[e.code])pressed[e.code]=1;keys[e.code]=1
 if(KB.pause.includes(e.code)){if(state==='play')pause();else if(state==='pause'&&$('ps')&&$('ps').style.display!=='none'&&e.code!=='Escape')resume()}});
 addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0;mouse.d=false});document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-cv.addEventListener('mousedown',e=>{ac();if(e.button===2){mouse.g=1;return}if(set.lock&&state==='play'&&!isTouch&&document.pointerLockElement!==cv){try{cv.requestPointerLock()}catch(x){}return}mouse.d=true});
-addEventListener('mouseup',()=>mouse.d=false);
-addEventListener('wheel',()=>{if(state==='play')mouse.sw=1},{passive:true});
-addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.mv=true;if(document.pointerLockElement===cv){let x=mouse.vx+e.movementX*set.sens,y=mouse.vy+e.movementY*set.sens;const m=Math.hypot(x,y);if(m>260){x*=260/m;y*=260/m}mouse.vx=x;mouse.vy=y}});
+// Absolute cursor aim by default; optional pointer lock keeps a virtual cursor.
+let hadPointerLock=false;
+function lockMouse(){try{const result=cv.requestPointerLock();if(result&&result.catch)result.catch(()=>{})}catch(e){}}
+cv.addEventListener('mousedown',e=>{if(state!=='play'||isTouch)return;ac();if(e.button===2){mouse.g=1;return}if(e.button!==0)return;if(set.lock&&document.pointerLockElement!==cv){lockMouse();return}mouse.d=true;e.preventDefault()});
+addEventListener('mouseup',e=>{if(e.button===0)mouse.d=false});
+addEventListener('wheel',e=>{if(state==='play'&&!isTouch){mouse.sw=1;e.preventDefault()}},{passive:false});
+addEventListener('mousemove',e=>{if(isTouch)return;if(document.pointerLockElement===cv){mouse.x=Math.max(0,Math.min(W,mouse.x+e.movementX*set.sens));mouse.y=Math.max(0,Math.min(H,mouse.y+e.movementY*set.sens))}else{mouse.x=e.clientX;mouse.y=e.clientY}mouse.mv=true});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='play')pause()});
+document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===cv;if(locked){if(!mouse.mv){mouse.x=W*.7;mouse.y=H*.5}mouse.mv=true}else if(hadPointerLock&&state==='play')pause();hadPointerLock=locked});
 /* touch */
 function stU(o,x,y){let dx=(x-o.ox)/o.R,dy=(y-o.oy)/o.R;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}o.dx=dx;o.dy=dy}
 cv.addEventListener('touchstart',e=>{e.preventDefault();isTouch=true;ac();if(state!=='play')return;
@@ -277,8 +282,8 @@ if(b){edSel=b;edDrag=e.pointerId;try{cv.setPointerCapture(e.pointerId)}catch(x){
 cv.addEventListener('pointermove',e=>{if(state==='edit'&&edDrag===e.pointerId&&edSel){TL[edSel].x=Math.max(.03,Math.min(.97,e.clientX/W));TL[edSel].y=Math.max(.05,Math.min(.95,e.clientY/H))}});
 const pup=e=>{if(edDrag===e.pointerId){edDrag=null;lsave()}};cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);
 function assist(p){let best=null,bd=.2;for(const e of ents)if(e!==p&&!e.dead&&(!TDM||e.team!==p.team)){const dx=e.x-p.x,dy=e.y-22-(p.y-26);if(Math.hypot(dx,dy)>1000)continue;let df=Math.atan2(dy,dx)-p.aim;while(df>Math.PI)df-=2*Math.PI;while(df<-Math.PI)df+=2*Math.PI;if(Math.abs(df)<bd&&clear(p,e)){bd=Math.abs(df);best=df}}if(best!==null)p.aim+=best*.3}
-function readIn(p){const I=p.in={mx:(isD('right')?1:0)-(isD('left')?1:0),jet:isD('jet'),fire:mouse.d||isD('fire')||(set.auto&&autoT(p)),g:wp_('grenade')||mouse.g,m:wp_('melee'),sw:wp_('switch')||mouse.sw,rl:wp_('reload')};mouse.g=mouse.sw=0;
-if(!T.rs&&mouse.mv&&!isTouch){if(document.pointerLockElement===cv)p.aim=Math.atan2(mouse.vy,mouse.vx);else p.aim=Math.atan2(mouse.y-(p.y-26-cam.y)*S,mouse.x-(p.x-cam.x)*S)}
+function readIn(p){if(!T.rs&&mouse.mv&&!isTouch){const dx=mouse.x-(p.x-cam.x)*S,dy=mouse.y-(p.y-26-cam.y)*S;if(Math.hypot(dx,dy)>1)p.aim=Math.atan2(dy,dx)}
+const I=p.in={mx:(isD('right')?1:0)-(isD('left')?1:0),jet:isD('jet'),fire:mouse.d||isD('fire')||(set.auto&&autoT(p)),g:wp_('grenade')||mouse.g,m:wp_('melee'),sw:wp_('switch')||mouse.sw,rl:wp_('reload')};mouse.g=mouse.sw=0;
 const l=T.ls;if(l){if(Math.abs(l.dx)>.22)I.mx=l.dx>0?1:-1;if(l.dy<-.45)I.jet=true}if(T.hold.jet>0)I.jet=true;
 const r=T.rs;if(r){const m=Math.hypot(r.dx,r.dy);if(m>.2){p.aim=Math.atan2(r.dy,r.dx);if(set.assist)assist(p)}if(m>.85&&LY.fm!=='button')I.fire=true}
 if(T.hold.fire>0)I.fire=true;if(T.tap.g)I.g=1;if(T.tap.m)I.m=1;if(T.tap.s)I.sw=1;if(T.tap.r)I.rl=1;T.tap={};for(const k in pressed)delete pressed[k]}
@@ -374,7 +379,7 @@ for(const b of bul){ctx.strokeStyle=b.rk?'#555':b.o.hero?'#fff3a0':'#ffd23f';ctx
 for(const p of par){ctx.globalAlpha=Math.min(1,p.l*3);ctx.fillStyle=p.c;C(p.x,p.y,p.r);ctx.fill()}ctx.globalAlpha=1;
 for(const r of rings){const t=(now-r.t)/300;ctx.strokeStyle='#ff9a1f';ctx.lineWidth=6*(1-t);C(r.x,r.y,r.r*t);ctx.stroke()}
 if(!me.dead){const w=WP[me.w[me.slot].i],h=ray(me,w.z?1800:700);ctx.strokeStyle='rgba(255,40,40,.75)';ctx.lineWidth=2;ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(me.x+Math.cos(me.aim)*30,me.y-26+Math.sin(me.aim)*30);ctx.lineTo(h[0],h[1]);ctx.stroke();ctx.setLineDash([]);
-const cx=me.x+Math.cos(me.aim)*170,cy=me.y-26+Math.sin(me.aim)*170;ctx.strokeStyle=INK;ctx.lineWidth=3;C(cx,cy,12);ctx.stroke();
+const cx=!isTouch&&mouse.mv?cam.x+mouse.x/S:me.x+Math.cos(me.aim)*170,cy=!isTouch&&mouse.mv?cam.y+mouse.y/S:me.y-26+Math.sin(me.aim)*170;ctx.strokeStyle=INK;ctx.lineWidth=3;C(cx,cy,12);ctx.stroke();
 if(me.rl){ctx.strokeStyle='#ffd23f';ctx.lineWidth=5;ctx.beginPath();ctx.arc(cx,cy,18,-1.57,-1.57+6.283*(1-(me.rl-now)/me.rd));ctx.stroke()}}
 if(MP.snow)snow();if(MP.leaf)leaves();hud();if(isTouch)tui(false)}
 /* ---------- HUD ---------- */
@@ -429,17 +434,17 @@ function mkCard(id){let c=$(id);if(!c){c=document.createElement('div');c.classNa
 function show(id){for(const c of OV().children)c.style.display=c.id===id?'':'none';OV().style.display='flex';$('eb').style.display='none'}
 function fs(){const d=document.documentElement;try{const f=d.requestFullscreen||d.webkitRequestFullscreen;if(f){const p=f.call(d);if(p&&p.catch)p.catch(()=>{})}}catch(e){}try{if(screen.orientation&&screen.orientation.lock){const p=screen.orientation.lock('landscape');if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
 function back(){if(state==='pause')show('ps');else showMenu()}
-function showMenu(){mkCard('mn').innerHTML=`<div class="cg" style="align-items:center"><div style="width:160px"><canvas id="hv" width="150" height="220" class="pvc"></canvas><div class="perks">★ HERO ★<br>${HERO.hp} HP · +${Math.round((HERO.dmg-1)*100)}% DMG<br>Fast · Life-steal · Armor</div></div><div class="opts"><h1>DOODLE ARMY</h1><p class="sub">Jetpack Arena Shooter</p><div class="coinchip">🪙 ${SV.coins}</div><button class="big" onclick="plp()">▶ PLAY</button><div class="g2"><button class="grn" onclick="shop()">🛒 Shop</button><button onclick="cz();show('cz')">🎨 Customize</button><button onclick="st();show('st')">⚙ Settings</button><button onclick="fs()">⛶ Fullscreen</button></div></div></div>`;show('mn')}
+function showMenu(){mkCard('mn').innerHTML=`<div class="cg" style="align-items:center"><div style="width:160px"><canvas id="hv" width="150" height="220" class="pvc"></canvas><div class="perks">★ HERO ★<br>${HERO.hp} HP · +${Math.round((HERO.dmg-1)*100)}% DMG<br>Fast · Life-steal · Armor</div></div><div class="opts"><h1>DOODLE ARMY</h1><p class="sub">Jetpack Arena Shooter</p><div class="coinchip">🪙 ${SV.coins}</div><button class="big" onclick="plp()">▶ PLAY</button><div class="g2"><button class="grn" onclick="shop()">🛒 Shop</button><button onclick="cz();show('cz')">🎨 Customize</button><button onclick="st();show('st')">⚙ Settings</button><button onclick="fs()">⛶ Fullscreen</button></div><p class="pc-help"><b>PC controls</b> · Mouse: aim &amp; shoot · A / D: move · W / Space: jet · Right click: grenade · R: reload · Scroll: weapon · Esc: pause</p></div></div>`;show('mn')}
 function plp(){const ob=(k,l,v)=>l.map((x,i)=>`<button class="o${sel[k]===v[i]?' on':''}" onclick="sel.${k}=${v[i]};plp()">${x}</button>`).join('');
 const mp=MAPS.map((m,i)=>`<div class="map${sel.map==i?' on':''}" onclick="sel.map=${i};MP=MAPS[${i}];plp()" style="background:linear-gradient(${m.sky[0]},${m.sky[1]})"><span>${m.n}</span><i style="background:${m.ly[1]}"></i><u style="background:${m.rock};border-top-color:${m.top}"></u></div>`).join('');
 mkCard('pl').innerHTML=`<h1>Select Arena</h1><div class="maps">${mp}</div><div class="row"><b>Mode</b><span>${ob('mode',['Deathmatch','Team DM'],[0,1])}</span></div><div class="row"><b>Bots</b><span>${ob('bots',['3','5','7'],[3,5,7])}</span></div><div class="row"><b>Time</b><span>${ob('time',['3 min','5 min','10 min'],[3,5,10])}</span></div><div class="row"><b>Bot level</b><span>${ob('diff',['Easy','Normal','Hard'],[0,1,2])}</span></div><button class="big" onclick="start(sel.mode)">⚔ START</button><button onclick="showMenu()">Back</button>`;show('pl')}
-function pause(){if(state!=='play')return;state='pause';T.ls=T.rs=null;T.hold={};T.ids={};try{document.exitPointerLock()}catch(e){}mkCard('ps').innerHTML=`<h1>PAUSED</h1><div class="coinchip">🪙 ${SV.coins}</div><button class="big" onclick="resume()">▶ Resume</button><button class="big grn" onclick="shop()">🛒 Shop</button><button class="big" style="background:var(--gold)" onclick="start(TDM)">↻ Restart</button><div><button class="o" onclick="st();show('st')">Settings</button><button class="o" onclick="cz();show('cz')">Customize</button><button class="o" onclick="location.reload()">Quit</button></div>`;show('ps')}
-function resume(){state='play';OV().style.display='none';if(set.lock&&!isTouch)try{cv.requestPointerLock()}catch(e){}}
+function pause(){if(state!=='play')return;state='pause';mouse.d=false;document.body.classList.remove('playing');T.ls=T.rs=null;T.hold={};T.ids={};try{document.exitPointerLock()}catch(e){}mkCard('ps').innerHTML=`<h1>PAUSED</h1><div class="coinchip">🪙 ${SV.coins}</div><button class="big" onclick="resume()">▶ Resume</button><button class="big grn" onclick="shop()">🛒 Shop</button><button class="big" style="background:var(--gold)" onclick="start(TDM)">↻ Restart</button><div><button class="o" onclick="st();show('st')">Settings</button><button class="o" onclick="cz();show('cz')">Customize</button><button class="o" onclick="location.reload()">Quit</button></div>`;show('ps')}
+function resume(){state='play';mouse.d=false;document.body.classList.toggle('playing',!isTouch);OV().style.display='none';if(set.lock&&!isTouch)lockMouse()}
 /* settings */
 function st(){const tg=(k,l,d)=>`<div class="row"><div class="rl"><b>${l}</b><small>${d}</small></div><button class="tg${set[k]?' on':''}" onclick="set.${k}=+!set.${k};ssv();st()">${set[k]?'ON':'OFF'}</button></div>`;
 const seg=(cur,arr,fn)=>arr.map(a=>`<button class="o${cur===a[0]?' on':''}" onclick="${fn}'${a[0]}';if('${fn}'==='LY.fm='&&LY.fm!=='edge')TL.fire.on=1;lsave();st()">${a[1]}</button>`).join('');
 const tabs=['Gameplay','PC Keys','Touch'];let b='';
-if(stT==0)b=tg('lock','Mouse Lock','Mouse hilane se nishana ghoomta hai (PC)')+tg('auto','Auto Fire','Crosshair dushman par aate hi goli')+tg('assist','Aim Assist','Mobile: dushman ke paas nishana khud adjust')+tg('snd','Sound','Effects + voice callouts')+tg('shake','Screen Shake','Explosion / hit par kaampna')+`<div class="row"><div class="rl"><b>Mouse Sensitivity</b></div><span><input type="range" min="0.4" max="3" step="0.1" value="${set.sens}" oninput="set.sens=+this.value;$('sv').textContent=set.sens" onchange="ssv()"> <span id="sv">${set.sens}</span></span></div>`;
+if(stT==0)b=tg('lock','Mouse Lock','PC: cursor lock kare; default mein mouse jahan, aim wahan')+tg('auto','Auto Fire','Crosshair dushman par aate hi goli')+tg('assist','Aim Assist','Mobile: dushman ke paas nishana khud adjust')+tg('snd','Sound','Effects + voice callouts')+tg('shake','Screen Shake','Explosion / hit par kaampna')+`<div class="row"><div class="rl"><b>Locked Mouse Sensitivity</b></div><span><input type="range" min="0.4" max="3" step="0.1" value="${set.sens}" oninput="set.sens=+this.value;$('sv').textContent=set.sens" onchange="ssv()"> <span id="sv">${set.sens}</span></span></div>`;
 else if(stT==1)b=Object.keys(KL).map(a=>`<div class="row"><b>${KL[a]}</b><span>${[0,1].map(i=>{const on=listen&&listen.a===a&&listen.i===i;return `<button class="kb${on?' lis':''}" onclick="kbl('${a}',${i})">${on?'press key…':kn(KB[a][i])}</button>`}).join('')}</span></div>`).join('')+`<p>Slot par click karo, phir naya key dabao. Backspace = slot khali. Esc = cancel.</p><button onclick="kbr()">Reset keys</button>`;
 else b=`<div class="row"><b>Stick style</b><span>${seg(LY.sm,[['float','Floating'],['fixed','Fixed']],'LY.sm=')}</span></div><div class="row"><b>Fire mode</b><span>${seg(LY.fm,[['edge','Stick edge'],['button','Button'],['both','Both']],'LY.fm=')}</span></div><div class="row"><b>Opacity</b><input type="range" min="0.2" max="1" step="0.05" value="${LY.op}" oninput="LY.op=+this.value" onchange="lsave()"></div><button class="big" onclick="edit()">🎛 Edit button layout</button><button onclick="lreset();st()">Reset layout</button><p>Layout editor me har button ko apni jagah drag karo, size badlo, ya chhupa do. Right thumb stick = nishana, kinare tak dhakelo = fire.</p>`;
 mkCard('st').innerHTML=`<h1>Settings</h1><div class="tabs">${tabs.map((t,i)=>`<button class="o${stT==i?' on':''}" onclick="listen=null;stT=${i};st()">${t}</button>`).join('')}</div><div class="shb">${b}</div><button class="big" onclick="listen=null;back()">Back</button>`;
@@ -470,7 +475,7 @@ else b=`<div class="cg"><canvas id="sp" width="150" height="220" class="pvc"></c
 mkCard('sh').innerHTML=`<h1>Shop</h1><div class="coinchip">🪙 ${SV.coins}</div> <span style="color:#d6402b;font-size:14px">${shMsg}</span><div class="tabs">${T_.map((t,i)=>`<button class="o${shT==i?' on':''}" style="font-size:15px" onclick="shT=${i};shop()">${t}</button>`).join('')}</div><div class="shb">${b}</div><button class="big" onclick="back()">Back</button>`;shMsg='';show('sh');
 if(shT==2)pvDraw('sp',myLook({ar:shPv}),2.4)}
 /* match end */
-function end(){state='end';T.ls=T.rs=null;T.hold={};try{document.exitPointerLock()}catch(e){}const me=ents[0],l=[...ents].sort((a,b)=>b.kills-a.kills);let win=0,h='<h1>Match Over!</h1>';
+function end(){state='end';mouse.d=false;document.body.classList.remove('playing');T.ls=T.rs=null;T.hold={};try{document.exitPointerLock()}catch(e){}const me=ents[0],l=[...ents].sort((a,b)=>b.kills-a.kills);let win=0,h='<h1>Match Over!</h1>';
 if(TDM){const a=tk(0),b=tk(1);win=a==b?.5:((me.team==0)==(a>b))?1:0;h+='<p><b>'+(a==b?'Draw!':a>b?'Blue Team jeeta!':'Red Team jeeta!')+'</b></p>'}else{win=l[0]===me?1:0;h+='<p><b>'+l[0].name+' jeeta!</b></p>'}
 const wb=win==1?(TDM?120:150):win==.5?60:0,sb=!TDM&&l[1]===me?50:0,tot=30+wb+sb;SV.coins+=tot;sv();
 h+=`<div class="hr"><div class="in"><b>Rewards</b><small>Kills: 🪙${mEarn} | Participation: 🪙30${wb?' | Win bonus: 🪙'+wb:''}${sb?' | 2nd place: 🪙'+sb:''}</small></div></div><div class="coinchip">Total earned: 🪙${mEarn+tot}</div>`;
