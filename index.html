@@ -131,10 +131,12 @@ const KB=JSON.parse(JSON.stringify(KD));try{const s=JSON.parse(localStorage.getI
 const kn=c=>!c?'—':c.replace(/^Key|^Digit/,'').replace('Arrow','').replace('Left','←').replace('Right','→').replace('Up','↑').replace('Down','↓').replace('Escape','Esc').replace('Control','Ctrl');
 /* ---------- touch layout ---------- */
 const TK=['ls','rs','jet','fire','g','m','s','r','pause'];
-const DL={ls:{x:.14,y:.78,z:1,on:1},rs:{x:.85,y:.74,z:1,on:1},jet:{x:.30,y:.82,z:.95,on:1},fire:{x:.70,y:.84,z:1,on:0},g:{x:.94,y:.34,z:.85,on:1},m:{x:.94,y:.50,z:.85,on:1},s:{x:.07,y:.38,z:.85,on:1},r:{x:.07,y:.54,z:.85,on:1},pause:{x:.66,y:.08,z:.7,on:1}};
-const LY=ld('dalay',{el:{},op:.55,sm:'float',fm:'edge'});
+const DL={ls:{x:.14,y:.78,z:1,on:1},rs:{x:.85,y:.74,z:1,on:1},jet:{x:.30,y:.82,z:.95,on:1},fire:{x:.70,y:.84,z:1,on:1},g:{x:.94,y:.34,z:.85,on:1},m:{x:.94,y:.50,z:.85,on:1},s:{x:.07,y:.38,z:.85,on:1},r:{x:.07,y:.54,z:.85,on:1},pause:{x:.66,y:.08,z:.7,on:1}};
+const LY=ld('dalay',{el:{},op:.72,sm:'float',fm:'edge'});
 const TL={};for(const k of TK)TL[k]=Object.assign({},DL[k],LY.el[k]||{});
 const lsave=()=>sv_('dalay',{el:TL,op:LY.op,sm:LY.sm,fm:LY.fm});
+// Restore the old default-hidden FIRE button once; later user layout changes remain intact.
+try{if(!localStorage.getItem('da_touch_controls_restored')){if(LY.el.fire&&LY.el.fire.on===0&&LY.el.fire.x===DL.fire.x&&LY.el.fire.y===DL.fire.y){TL.fire.on=1;lsave()}localStorage.setItem('da_touch_controls_restored','1')}}catch(e){}
 function lreset(){for(const k of TK)TL[k]=Object.assign({},DL[k]);lsave()}
 const er=k=>(k==='ls'||k==='rs'?Math.max(38,Math.min(58,Math.min(W,H)*.13)):Math.max(23,Math.min(31,Math.min(W,H)*.075)))*TL[k].z;
 const ep=k=>{let x=TL[k].x,y=TL[k].y;
@@ -142,7 +144,10 @@ const ep=k=>{let x=TL[k].x,y=TL[k].y;
 if(W<H && TL[k].x===DL[k].x && TL[k].y===DL[k].y){const P={ls:[.17,.86],rs:[.83,.86],jet:[.36,.78],fire:[.65,.78],g:[.91,.60],m:[.91,.69],s:[.09,.60],r:[.09,.69],pause:[.5,.19]};[x,y]=P[k]}
 else if(k==='pause'&&TL[k].x===DL[k].x&&TL[k].y===DL[k].y){x=.5;y=.27}
 const R=er(k)+5;return [Math.max(R,Math.min(W-R,x*W)),Math.max(R,Math.min(H-R,y*H))]};
-let isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&&!matchMedia('(pointer:fine)').matches);
+let isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+let lastTouchTime=0;
+// Detect the actual input, including phones in desktop-site mode and hybrid laptops.
+document.addEventListener('touchstart',()=>{lastTouchTime=Date.now();isTouch=true;document.body.classList.remove('playing')},{capture:true,passive:true});
 /* ---------- globals ---------- */
 let ents=null,bul=[],gre=[],par=[],pk=[],brs=[],feed=[],rings=[],cam={x:0,y:0},S=1,zoom=1,shake=0,state='menu',TDM=0,tEnd=0,now=0,banner=null,MK,TR=[],sd=7,MP,BDM=1,AS=.13;
 let shT=0,shPv=0,shMsg='',nextSh=0,shp=null,mEarn=0,gain=null,stT=0,listen=null,edSel=null,edDrag=null,edPrev='menu';
@@ -262,14 +267,14 @@ function lockMouse(){try{const result=cv.requestPointerLock();if(result&&result.
 cv.addEventListener('mousedown',e=>{if(state!=='play'||isTouch)return;ac();if(e.button===2){mouse.g=1;return}if(e.button!==0)return;if(set.lock&&document.pointerLockElement!==cv){lockMouse();return}mouse.d=true;e.preventDefault()});
 addEventListener('mouseup',e=>{if(e.button===0)mouse.d=false});
 addEventListener('wheel',e=>{if(state==='play'&&!isTouch){mouse.sw=1;e.preventDefault()}},{passive:false});
-addEventListener('mousemove',e=>{if(isTouch)return;if(document.pointerLockElement===cv){mouse.x=Math.max(0,Math.min(W,mouse.x+e.movementX*set.sens));mouse.y=Math.max(0,Math.min(H,mouse.y+e.movementY*set.sens))}else{mouse.x=e.clientX;mouse.y=e.clientY}mouse.mv=true});
+addEventListener('mousemove',e=>{if((e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents)||Date.now()-lastTouchTime<1200)return;if(isTouch){isTouch=false;if(state==='play')document.body.classList.add('playing')}if(document.pointerLockElement===cv){mouse.x=Math.max(0,Math.min(W,mouse.x+e.movementX*set.sens));mouse.y=Math.max(0,Math.min(H,mouse.y+e.movementY*set.sens))}else{mouse.x=e.clientX;mouse.y=e.clientY}mouse.mv=true});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===cv;if(locked){if(!mouse.mv){mouse.x=W*.7;mouse.y=H*.5}mouse.mv=true}else if(hadPointerLock&&state==='play')pause();hadPointerLock=locked});
 /* touch */
 function stU(o,x,y){let dx=(x-o.ox)/o.R,dy=(y-o.oy)/o.R;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}o.dx=dx;o.dy=dy}
-cv.addEventListener('touchstart',e=>{e.preventDefault();isTouch=true;ac();if(state!=='play')return;
+cv.addEventListener('touchstart',e=>{e.preventDefault();isTouch=true;mouse.d=false;ac();if(state!=='play')return;
 for(const t of e.changedTouches){const x=t.clientX,y=t.clientY;let hit=0;
-for(const k of TK){if(k==='ls'||k==='rs'||!TL[k].on)continue;const[px,py]=ep(k);if(Math.hypot(x-px,y-py)<er(k)*1.2){hit=1;if(k==='pause'){pause();return}T.ids[t.identifier]=k;if(k==='jet'||k==='fire')T.hold[k]=(T.hold[k]||0)+1;else T.tap[k]=1;break}}
+for(const k of TK){if(k==='ls'||k==='rs'||!TL[k].on)continue;const[px,py]=ep(k);if(Math.hypot(x-px,y-py)<er(k)*1.2){hit=1;if(k==='pause'){pause();return}T.ids[t.identifier]=k;if(k==='jet'||k==='fire'){T.hold[k]=(T.hold[k]||0)+1;if(k==='fire')T.tap.fire=1}else T.tap[k]=1;break}}
 if(hit)continue;const left=x<W/2,k=left?'ls':'rs';if(!TL[k].on||T[k])continue;const[px,py]=ep(k),R=er(k);let ox=x,oy=y;
 if(LY.sm==='fixed'){if(Math.hypot(x-px,y-py)>R*2.6)continue;ox=px;oy=py}else{ox=Math.max(R,Math.min(W-R,x));oy=Math.max(R,Math.min(H-R,y))}
 const o={id:t.identifier,ox,oy,dx:0,dy:0,R};stU(o,x,y);T[k]=o}},{passive:false});
@@ -286,7 +291,7 @@ function readIn(p){if(!T.rs&&mouse.mv&&!isTouch){const dx=mouse.x-(p.x-cam.x)*S,
 const I=p.in={mx:(isD('right')?1:0)-(isD('left')?1:0),jet:isD('jet'),fire:mouse.d||isD('fire')||(set.auto&&autoT(p)),g:wp_('grenade')||mouse.g,m:wp_('melee'),sw:wp_('switch')||mouse.sw,rl:wp_('reload')};mouse.g=mouse.sw=0;
 const l=T.ls;if(l){if(Math.abs(l.dx)>.22)I.mx=l.dx>0?1:-1;if(l.dy<-.45)I.jet=true}if(T.hold.jet>0)I.jet=true;
 const r=T.rs;if(r){const m=Math.hypot(r.dx,r.dy);if(m>.2){p.aim=Math.atan2(r.dy,r.dx);if(set.assist)assist(p)}if(m>.85&&LY.fm!=='button')I.fire=true}
-if(T.hold.fire>0)I.fire=true;if(T.tap.g)I.g=1;if(T.tap.m)I.m=1;if(T.tap.s)I.sw=1;if(T.tap.r)I.rl=1;T.tap={};for(const k in pressed)delete pressed[k]}
+if(T.hold.fire>0||T.tap.fire)I.fire=true;if(T.tap.g)I.g=1;if(T.tap.m)I.m=1;if(T.tap.s)I.sw=1;if(T.tap.r)I.rl=1;T.tap={};for(const k in pressed)delete pressed[k]}
 function clear(a,b){const x0=a.x,y0=a.y-26,d=Math.hypot(b.x-x0,b.y-26-y0);for(let i=0;i<d;i+=24)if(solid(x0+(b.x-x0)*i/d,y0+(b.y-26-y0)*i/d))return 0;return 1}
 function autoT(p){if(p.dead)return 0;const c=Math.cos(p.aim),s=Math.sin(p.aim),R=WP[p.w[p.slot].i].z?1500:850;for(const e of ents)if(e!==p&&!e.dead&&(!TDM||e.team!==p.team)){const dx=e.x-p.x,dy=e.y-22-(p.y-26),pr=dx*c+dy*s;if(pr>0&&pr<R&&Math.abs(-dx*s+dy*c)<26&&clear(p,e))return 1}return 0}
 function ai(e){const b=e.ai,I=e.in={mx:0,jet:false,fire:false};let t=null,bd=1e9;
